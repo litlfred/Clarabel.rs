@@ -1,4 +1,3 @@
-use super::arena;
 use super::precision::default_precision;
 use num_traits::{FromPrimitive, Num, One, Signed, Zero};
 use rug::Float as RugFloat;
@@ -7,27 +6,36 @@ use std::ops::{
     Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, RemAssign, Sub, SubAssign,
 };
 
-#[derive(Clone, Copy)]
-pub struct MpfrFloat(pub(crate) u32);
-
-unsafe impl Send for MpfrFloat {}
-unsafe impl Sync for MpfrFloat {}
+/// An MPFR float that owns its `rug::Float`.
+///
+/// Until 2026-11-28 this was a `Copy` handle (`u32`) into a thread-local
+/// append-only arena, and every arithmetic result pushed a new entry that
+/// was never freed: an 81-variable SDP grew by ~300 MB/s and was OOM-killed.
+/// Owning the value means it is freed when dropped. The type is `Clone`,
+/// not `Copy`; the solver's generic code clones where it needs a second use.
+#[derive(Clone)]
+pub struct MpfrFloat(pub(crate) RugFloat);
 
 impl MpfrFloat {
     pub fn from_rug(f: RugFloat) -> Self {
-        MpfrFloat(arena::push(f))
+        MpfrFloat(f)
     }
 
     pub fn as_rug(&self) -> RugFloat {
-        arena::get(self.0)
+        self.0.clone()
+    }
+
+    /// Borrow the underlying `rug::Float` without cloning it.
+    pub fn as_rug_ref(&self) -> &RugFloat {
+        &self.0
     }
 
     pub fn into_rug(self) -> RugFloat {
-        arena::get(self.0)
+        self.0
     }
 
     pub fn zero_with_prec(prec: u32) -> Self {
-        MpfrFloat(arena::push(RugFloat::new(prec)))
+        MpfrFloat(RugFloat::new(prec))
     }
 
     pub fn with_val<V>(value: V) -> Self
@@ -36,146 +44,124 @@ impl MpfrFloat {
     {
         let mut f = RugFloat::new(default_precision());
         rug::Assign::assign(&mut f, value);
-        MpfrFloat(arena::push(f))
+        MpfrFloat(f)
     }
 
     pub fn to_f64(&self) -> f64 {
-        arena::with(self.0, |f| f.to_f64())
+        self.0.to_f64()
     }
 
     pub fn prec(&self) -> u32 {
-        arena::with(self.0, |f| f.prec())
+        self.0.prec()
     }
-}
 
-#[inline]
-fn binop_prec(a: &RugFloat, b: &RugFloat) -> u32 {
-    a.prec().max(b.prec())
-}
-
-impl Add for MpfrFloat {
-    type Output = Self;
+    /// Raise this value's precision to at least `p` bits. Raising the
+    /// precision of an MPFR value is exact, so this never rounds.
     #[inline]
-    fn add(self, rhs: Self) -> Self {
-        let val = arena::with2(self.0, rhs.0, |a, b| {
-            let p = binop_prec(a, b);
-            RugFloat::with_val(p, a + b)
-        });
-        MpfrFloat(arena::push(val))
+    fn widen_to(&mut self, p: u32) {
+        if self.0.prec() < p {
+            self.0.set_prec(p);
+        }
     }
 }
 
-impl Sub for MpfrFloat {
-    type Output = Self;
-    #[inline]
-    fn sub(self, rhs: Self) -> Self {
-        let val = arena::with2(self.0, rhs.0, |a, b| {
-            let p = binop_prec(a, b);
-            RugFloat::with_val(p, a - b)
-        });
-        MpfrFloat(arena::push(val))
-    }
+// Each binary op reuses the left operand's allocation. The result is
+// rounded once to max(prec(a), prec(b)), exactly as
+// `RugFloat::with_val(max_prec, a op b)` did: widening `self` first is
+// exact, and the compound-assign op then rounds to self's precision.
+macro_rules! impl_binop {
+    ($Tr:ident, $f:ident, $TrA:ident, $fa:ident, $op:tt) => {
+        impl $Tr for MpfrFloat {
+            type Output = Self;
+            #[inline]
+            fn $f(mut self, rhs: Self) -> Self {
+                self.widen_to(rhs.0.prec());
+                self.0 $op &rhs.0;
+                self
+            }
+        }
+        impl<'a> $Tr<&'a MpfrFloat> for MpfrFloat {
+            type Output = Self;
+            #[inline]
+            fn $f(mut self, rhs: &'a MpfrFloat) -> Self {
+                self.widen_to(rhs.0.prec());
+                self.0 $op &rhs.0;
+                self
+            }
+        }
+        impl $TrA for MpfrFloat {
+            #[inline]
+            fn $fa(&mut self, rhs: Self) {
+                self.widen_to(rhs.0.prec());
+                self.0 $op &rhs.0;
+            }
+        }
+        impl<'a> $TrA<&'a MpfrFloat> for MpfrFloat {
+            #[inline]
+            fn $fa(&mut self, rhs: &'a MpfrFloat) {
+                self.widen_to(rhs.0.prec());
+                self.0 $op &rhs.0;
+            }
+        }
+    };
 }
 
-impl Mul for MpfrFloat {
-    type Output = Self;
-    #[inline]
-    fn mul(self, rhs: Self) -> Self {
-        let val = arena::with2(self.0, rhs.0, |a, b| {
-            let p = binop_prec(a, b);
-            RugFloat::with_val(p, a * b)
-        });
-        MpfrFloat(arena::push(val))
-    }
-}
-
-impl Div for MpfrFloat {
-    type Output = Self;
-    #[inline]
-    fn div(self, rhs: Self) -> Self {
-        let val = arena::with2(self.0, rhs.0, |a, b| {
-            let p = binop_prec(a, b);
-            RugFloat::with_val(p, a / b)
-        });
-        MpfrFloat(arena::push(val))
-    }
-}
+impl_binop!(Add, add, AddAssign, add_assign, +=);
+impl_binop!(Sub, sub, SubAssign, sub_assign, -=);
+impl_binop!(Mul, mul, MulAssign, mul_assign, *=);
+impl_binop!(Div, div, DivAssign, div_assign, /=);
 
 impl Rem for MpfrFloat {
     type Output = Self;
     #[inline]
-    fn rem(self, rhs: Self) -> Self {
-        let val = arena::with2(self.0, rhs.0, |a, b| {
-            let p = binop_prec(a, b);
-            let mut out = RugFloat::with_val(p, a);
-            out.remainder_round(b, rug::float::Round::Nearest);
-            out
-        });
-        MpfrFloat(arena::push(val))
+    fn rem(mut self, rhs: Self) -> Self {
+        self.widen_to(rhs.0.prec());
+        self.0.remainder_round(&rhs.0, rug::float::Round::Nearest);
+        self
+    }
+}
+
+impl RemAssign for MpfrFloat {
+    #[inline]
+    fn rem_assign(&mut self, rhs: Self) {
+        self.widen_to(rhs.0.prec());
+        self.0.remainder_round(&rhs.0, rug::float::Round::Nearest);
     }
 }
 
 impl Neg for MpfrFloat {
     type Output = Self;
     #[inline]
-    fn neg(self) -> Self {
-        let val = arena::with(self.0, |a| {
-            let p = a.prec();
-            RugFloat::with_val(p, -a)
-        });
-        MpfrFloat(arena::push(val))
+    fn neg(mut self) -> Self {
+        self.0 = -self.0;
+        self
     }
-}
-
-impl AddAssign for MpfrFloat {
-    #[inline]
-    fn add_assign(&mut self, rhs: Self) { *self = *self + rhs; }
-}
-
-impl SubAssign for MpfrFloat {
-    #[inline]
-    fn sub_assign(&mut self, rhs: Self) { *self = *self - rhs; }
-}
-
-impl MulAssign for MpfrFloat {
-    #[inline]
-    fn mul_assign(&mut self, rhs: Self) { *self = *self * rhs; }
-}
-
-impl DivAssign for MpfrFloat {
-    #[inline]
-    fn div_assign(&mut self, rhs: Self) { *self = *self / rhs; }
-}
-
-impl RemAssign for MpfrFloat {
-    #[inline]
-    fn rem_assign(&mut self, rhs: Self) { *self = *self % rhs; }
 }
 
 impl PartialEq for MpfrFloat {
     #[inline]
     fn eq(&self, other: &Self) -> bool {
-        arena::with2(self.0, other.0, |a, b| a == b)
+        { let (a, b) = (&self.0, &other.0); a == b }
     }
 }
 
 impl PartialOrd for MpfrFloat {
     #[inline]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        arena::with2(self.0, other.0, |a, b| a.partial_cmp(b))
+        { let (a, b) = (&self.0, &other.0); a.partial_cmp(b) }
     }
 }
 
 impl Zero for MpfrFloat {
     #[inline]
-    fn zero() -> Self { MpfrFloat(arena::push_zero()) }
+    fn zero() -> Self { MpfrFloat(RugFloat::with_val(default_precision(), 0)) }
     #[inline]
-    fn is_zero(&self) -> bool { arena::with(self.0, |a| a.is_zero()) }
+    fn is_zero(&self) -> bool { self.0.is_zero() }
 }
 
 impl One for MpfrFloat {
     #[inline]
-    fn one() -> Self { MpfrFloat(arena::push_one()) }
+    fn one() -> Self { MpfrFloat(RugFloat::with_val(default_precision(), 1)) }
 }
 
 impl Default for MpfrFloat {
@@ -199,7 +185,7 @@ impl Num for MpfrFloat {
     fn from_str_radix(s: &str, radix: u32) -> Result<Self, Self::FromStrRadixErr> {
         RugFloat::parse_radix(s, radix as i32)
             .map(|incomplete| {
-                MpfrFloat(arena::push(RugFloat::with_val(default_precision(), incomplete)))
+                MpfrFloat(RugFloat::with_val(default_precision(), incomplete))
             })
             .map_err(|e| ParseMpfrError(format!("{e}")))
     }
@@ -208,67 +194,67 @@ impl Num for MpfrFloat {
 impl Signed for MpfrFloat {
     #[inline]
     fn abs(&self) -> Self {
-        let val = arena::with(self.0, |a| a.clone().abs());
-        MpfrFloat(arena::push(val))
+        let val = self.0.clone().abs();
+        MpfrFloat(val)
     }
     #[inline]
     fn abs_sub(&self, other: &Self) -> Self {
-        if self <= other { Self::zero() } else { *self - *other }
+        if self <= other { Self::zero() } else { self.clone() - other }
     }
     #[inline]
     fn signum(&self) -> Self {
-        let (is_z, is_n) = arena::with(self.0, |a| (a.is_zero(), a.is_sign_negative()));
+        let (is_z, is_n) = (self.0.is_zero(), self.0.is_sign_negative());
         if is_z { Self::zero() }
         else if is_n { -Self::one() }
         else { Self::one() }
     }
     #[inline]
     fn is_positive(&self) -> bool {
-        arena::with(self.0, |a| !a.is_zero() && !a.is_sign_negative())
+        !self.0.is_zero() && !self.0.is_sign_negative()
     }
     #[inline]
     fn is_negative(&self) -> bool {
-        arena::with(self.0, |a| !a.is_zero() && a.is_sign_negative())
+        !self.0.is_zero() && self.0.is_sign_negative()
     }
 }
 
 impl FromPrimitive for MpfrFloat {
-    fn from_i64(n: i64) -> Option<Self> { Some(MpfrFloat(arena::push(RugFloat::with_val(default_precision(), n)))) }
-    fn from_u64(n: u64) -> Option<Self> { Some(MpfrFloat(arena::push(RugFloat::with_val(default_precision(), n)))) }
+    fn from_i64(n: i64) -> Option<Self> { Some(MpfrFloat(RugFloat::with_val(default_precision(), n))) }
+    fn from_u64(n: u64) -> Option<Self> { Some(MpfrFloat(RugFloat::with_val(default_precision(), n))) }
     fn from_isize(n: isize) -> Option<Self> { Self::from_i64(n as i64) }
     fn from_usize(n: usize) -> Option<Self> { Self::from_u64(n as u64) }
     fn from_i32(n: i32) -> Option<Self> { Self::from_i64(n as i64) }
     fn from_u32(n: u32) -> Option<Self> { Self::from_u64(n as u64) }
-    fn from_f32(f: f32) -> Option<Self> { Some(MpfrFloat(arena::push(RugFloat::with_val(default_precision(), f)))) }
-    fn from_f64(f: f64) -> Option<Self> { Some(MpfrFloat(arena::push(RugFloat::with_val(default_precision(), f)))) }
+    fn from_f32(f: f32) -> Option<Self> { Some(MpfrFloat(RugFloat::with_val(default_precision(), f))) }
+    fn from_f64(f: f64) -> Option<Self> { Some(MpfrFloat(RugFloat::with_val(default_precision(), f))) }
 }
 
 impl From<f64> for MpfrFloat { fn from(f: f64) -> Self { Self::from_f64(f).unwrap() } }
 impl From<i64> for MpfrFloat { fn from(n: i64) -> Self { Self::from_i64(n).unwrap() } }
-impl From<RugFloat> for MpfrFloat { fn from(f: RugFloat) -> Self { MpfrFloat(arena::push(f)) } }
+impl From<RugFloat> for MpfrFloat { fn from(f: RugFloat) -> Self { MpfrFloat(f) } }
 
 impl std::fmt::Debug for MpfrFloat {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        arena::with(self.0, |a| write!(f, "MpfrFloat({})", a))
+        write!(f, "MpfrFloat({})", self.0)
     }
 }
 
 impl std::fmt::Display for MpfrFloat {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        arena::with(self.0, |a| std::fmt::Display::fmt(a, f))
+        std::fmt::Display::fmt(&self.0, f)
     }
 }
 
 impl std::fmt::LowerExp for MpfrFloat {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        arena::with(self.0, |a| std::fmt::LowerExp::fmt(&a.to_f64(), f))
+        std::fmt::LowerExp::fmt(&self.0.to_f64(), f)
     }
 }
 
 impl crate::algebra::transcendental::BitWidthDiagnostic for MpfrFloat {
     #[inline]
     fn bit_width(&self) -> (u64, u64) {
-        (arena::with(self.0, |a| a.prec() as u64), 0)
+        (self.0.prec() as u64, 0)
     }
 }
 

@@ -16,7 +16,7 @@ impl<'de> Deserialize<'de> for MpfrFloat {
         let (prec, s): (u32, String) = Deserialize::deserialize(de)?;
         let prec = if prec == 0 { default_precision() } else { prec };
         match RugFloat::parse(&s) {
-            Ok(incomplete) => Ok(MpfrFloat(super::arena::push(RugFloat::with_val(prec, incomplete)))),
+            Ok(incomplete) => Ok(MpfrFloat(RugFloat::with_val(prec, incomplete))),
             Err(e) => Err(serde::de::Error::custom(format!(
                 "MpfrFloat deserialize: {e}"
             ))),

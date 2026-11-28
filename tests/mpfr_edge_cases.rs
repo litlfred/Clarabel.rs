@@ -33,7 +33,7 @@ fn test_mpfr_sentinels() {
 
     assert!(inf > to_mpfr(1e100));
     assert!(neg_inf < to_mpfr(-1e100));
-    assert!(<MpfrFloat as RealSentinel>::is_nan(nan));
+    assert!(<MpfrFloat as RealSentinel>::is_nan(nan.clone()));
     assert!(<MpfrFloat as RealSentinel>::is_infinite(inf));
     assert!(!<MpfrFloat as RealSentinel>::is_finite(nan));
     assert!(<MpfrFloat as RealSentinel>::is_finite(to_mpfr(0.0)));

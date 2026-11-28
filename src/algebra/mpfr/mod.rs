@@ -60,7 +60,6 @@ compile_error!(
 mod precision;
 mod real;
 mod transcendental;
-mod arena;
 mod sentinel;
 // `native_lapack` implements the X*Scalar traits, which `algebra/dense/mod.rs`
 // declares only under `#[cfg(feature = "sdp")]`. Declared unconditionally, it
@@ -74,7 +73,7 @@ pub use precision::{
     default_precision, set_default_precision, with_precision as with_mpfr_precision,
 };
 pub use real::MpfrFloat;
-pub use arena::{arena_len, reset_arena};
+
 
 // Compile-time assertion: MpfrFloat satisfies CoreFloatT (and, via the
 // vacuous MaybeBlasFloatT/MaybeFaerFloatT bounds when neither sdp nor
