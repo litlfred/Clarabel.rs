@@ -6,6 +6,11 @@ cfg_if::cfg_if! {
         // imports via scipy 
         use crate::python::pyblas::*;
     }
+    else if #[cfg(feature = "sdp-system")] {
+        // system libblas / liblapack, linked by build.rs
+        use lapack::*;
+        use blas::*;
+    }
     else {
         // standard imports via blas-lapack-rs crates 
         extern crate blas_src;
