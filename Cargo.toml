@@ -186,7 +186,7 @@ optional = true
 [dependencies.rug]
 version = "1.24"
 default-features = false
-features = ["rational", "float"]
+features = ["rational", "float", "std"]
 optional = true
 
 [dependencies.faer]

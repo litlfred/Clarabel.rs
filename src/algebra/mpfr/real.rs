@@ -245,9 +245,61 @@ impl std::fmt::Display for MpfrFloat {
     }
 }
 
+// Formatted from MPFR's own decimal digits, never through f64. Follows the
+// `std` semantics for f64: `{:.Ne}` gives N digits after the point, `{:e}`
+// gives the shortest digit string (here: the value's full precision with
+// trailing zeros removed), exponent written as `e-5` / `e5`, and
+// width/fill/alignment/sign flags honoured. This used to call `to_f64()`,
+// which silently printed every `{:e}` value at 16 digits.
 impl std::fmt::LowerExp for MpfrFloat {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::LowerExp::fmt(&self.0.to_f64(), f)
+        let x = &self.0;
+        let neg = x.is_sign_negative() && !x.is_nan();
+        let body = if x.is_nan() {
+            "NaN".to_string()
+        } else if x.is_infinite() {
+            "inf".to_string()
+        } else {
+            // digits needed to represent the value: floor(prec * log10 2) + 2,
+            // with log10 2 ~ 30103/100000 in integer arithmetic.
+            let full = (x.prec() as usize * 30103) / 100000 + 2;
+            let ndig = f.precision().map(|p| p + 1).unwrap_or(full);
+            let (mut mant, exp10) = if x.is_zero() {
+                ("0".repeat(ndig), 0i64)
+            } else {
+                let (_, m, e) = x.to_sign_string_exp(10, Some(ndig));
+                // value = 0.m * 10^e, so the scientific exponent is e - 1
+                (m, e.map(|e| e as i64 - 1).unwrap_or(0))
+            };
+            if f.precision().is_none() {
+                while mant.len() > 1 && mant.ends_with('0') {
+                    mant.pop();
+                }
+            }
+            let (lead, rest) = mant.split_at(1);
+            if rest.is_empty() {
+                format!("{lead}e{exp10}")
+            } else {
+                format!("{lead}.{rest}e{exp10}")
+            }
+        };
+        let sign = if neg { "-" } else if f.sign_plus() { "+" } else { "" };
+        let len = sign.chars().count() + body.chars().count();
+        let width = f.width().unwrap_or(0);
+        if len >= width {
+            return write!(f, "{sign}{body}");
+        }
+        let padn = width - len;
+        if f.sign_aware_zero_pad() {
+            return write!(f, "{sign}{}{body}", "0".repeat(padn));
+        }
+        let fill = f.fill().to_string();
+        let (l, r) = match f.align() {
+            Some(std::fmt::Alignment::Left) => (0, padn),
+            Some(std::fmt::Alignment::Center) => (padn / 2, padn - padn / 2),
+            _ => (padn, 0),
+        };
+        write!(f, "{}{sign}{body}{}", fill.repeat(l), fill.repeat(r))
     }
 }
 

@@ -420,3 +420,24 @@ fn mpfr_native_svd_reconstructs_to_working_precision() {
     }
     set_default_precision(167);
 }
+
+#[test]
+fn mpfr_lower_exp_matches_std_and_keeps_digits() {
+    set_default_precision(167);
+    let cases: [(i64, i64); 5] = [(1, 3), (-27, 1000), (0, 1), (123456, 1), (7, 1)];
+    for (n, d) in cases {
+        let x = MpfrFloat::from_i64(n).unwrap() / MpfrFloat::from_i64(d).unwrap();
+        let y = n as f64 / d as f64;
+        for p in [0usize, 1, 2, 5] {
+            assert_eq!(format!("{:.*e}", p, x), format!("{:.*e}", p, y), "{n}/{d} at .{p}");
+            assert_eq!(format!("{:>12.*e}", p, x), format!("{:>12.*e}", p, y));
+        }
+    }
+    // without a precision, all ~50 digits are printed, not f64's 16
+    let third = MpfrFloat::from_i64(1).unwrap() / MpfrFloat::from_i64(3).unwrap();
+    let s = format!("{:e}", third);
+    assert!(s.starts_with("3.33333333333333333333333333333333333333333333"), "{s}");
+    assert!(s.ends_with("e-1"), "{s}");
+    assert_eq!(format!("{:e}", MpfrFloat::from_i64(0).unwrap()), "0e0");
+    assert_eq!(format!("{:e}", MpfrFloat::from_i64(-7).unwrap()), "-7e0");
+}
