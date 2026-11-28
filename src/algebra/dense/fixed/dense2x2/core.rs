@@ -24,7 +24,7 @@ where
         let H = self;
 
         //matrix is packed triu of a 2x2, so unroll it here
-        y[0] = (H.data[0] * x[0]) + (H.data[1] * x[1]);
-        y[1] = (H.data[1] * x[0]) + (H.data[2] * x[1]);
+        y[0] = (H.data[0].clone() * x[0].clone()) + (H.data[1].clone() * x[1].clone());
+        y[1] = (H.data[1].clone() * x[0].clone()) + (H.data[2].clone() * x[1].clone());
     }
 }

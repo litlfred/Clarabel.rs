@@ -25,13 +25,13 @@ where
     T: FloatT,
 {
     // assume 2x2 input here
-    let App = A.data[0];
-    let Apq = A.data[1];
-    let Aqq = A.data[2];
-    let (c, s, t) = compute_jacobi_rotation(Apq, App, Aqq);
+    let App = A.data[0].clone();
+    let Apq = A.data[1].clone();
+    let Aqq = A.data[2].clone();
+    let (c, s, t) = compute_jacobi_rotation(Apq.clone(), App.clone(), Aqq.clone());
     // one step Givens rotation
     let tApq = t * Apq;
-    let e1 = App - tApq;
+    let e1 = App - tApq.clone();
     let e2 = Aqq + tApq;
     let noswap = e1 < e2;
     let e = if noswap { [e1, e2] } else { [e2, e1] };
@@ -39,13 +39,13 @@ where
     // compute eigenvectors if needed
     if let Some(Vp) = V {
         if noswap {
-            Vp[(0, 0)] = c;
-            Vp[(1, 0)] = -s;
+            Vp[(0, 0)] = c.clone();
+            Vp[(1, 0)] = -s.clone();
             Vp[(0, 1)] = s;
             Vp[(1, 1)] = c;
         } else {
-            Vp[(0, 0)] = s;
-            Vp[(1, 0)] = c;
+            Vp[(0, 0)] = s.clone();
+            Vp[(1, 0)] = c.clone();
             Vp[(0, 1)] = c;
             Vp[(1, 1)] = -s;
         }

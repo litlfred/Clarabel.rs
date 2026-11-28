@@ -87,9 +87,9 @@ where
         let mut ld = T::zero();
         let n = self.L.nrows();
         for i in 0..n {
-            ld += T::ln(self.L[(i, i)]);
+            ld += T::ln(self.L[(i, i)].clone());
         }
-        ld + ld
+        ld.clone() + ld
     }
 }
 
@@ -106,7 +106,7 @@ where
     where
         S: AsMut<[T]> + AsRef<[T]>,
     {
-        let A = A.data()[0];
+        let A = (A.data()[0]).clone();
         if A <= T::zero() {
             // check for positive definite
             Err(DenseFactorizationError::Cholesky(1))
@@ -121,12 +121,12 @@ where
     where
         S: AsMut<[T]> + AsRef<[T]>,
     {
-        let L = self.L.data()[0];
-        let A = L * L;
+        let L = (self.L.data()[0]).clone();
+        let A = L.clone() * L;
 
         for col in 0..B.ncols() {
             let b = B.col_slice_mut(col);
-            b[0] /= A;
+            b[0] /= A.clone();
         }
     }
 }
@@ -152,9 +152,9 @@ where
 
         // push the result into our internal factor matrix
         // internal representation is lower triangular
-        self.L[(0, 0)] = L.data[0];
-        self.L[(1, 0)] = L.data[1];
-        self.L[(1, 1)] = L.data[2];
+        self.L[(0, 0)] = L.data[0].clone();
+        self.L[(1, 0)] = L.data[1].clone();
+        self.L[(1, 1)] = L.data[2].clone();
 
         // check for positive definite
         Ok(())
@@ -165,7 +165,7 @@ where
         S: AsMut<[T]> + AsRef<[T]>,
     {
         let L = DenseMatrixSym2::<T>::from(self.L.sym_lo());
-        let mut x = [T::zero(); 2];
+        let mut x: [T; 2] = std::array::from_fn(|_| T::zero());
 
         for col in 0..B.ncols() {
             let b = B.col_slice_mut(col);
@@ -173,7 +173,7 @@ where
             // solve for x
             L.cholesky_2x2_explicit_solve(&mut x, b);
             // expected behaviour is to solve in place
-            b.copy_from_slice(&x);
+            b.clone_from_slice(&x);
         }
     }
 }
@@ -199,12 +199,12 @@ where
 
         // push the result into our internal factor matrix
         // internal representation is lower triangular
-        self.L[(0, 0)] = L.data[0];
-        self.L[(1, 0)] = L.data[1];
-        self.L[(2, 0)] = L.data[3];
-        self.L[(1, 1)] = L.data[2];
-        self.L[(2, 1)] = L.data[4];
-        self.L[(2, 2)] = L.data[5];
+        self.L[(0, 0)] = L.data[0].clone();
+        self.L[(1, 0)] = L.data[1].clone();
+        self.L[(2, 0)] = L.data[3].clone();
+        self.L[(1, 1)] = L.data[2].clone();
+        self.L[(2, 1)] = L.data[4].clone();
+        self.L[(2, 2)] = L.data[5].clone();
 
         // check for positive definite
         Ok(())
@@ -215,7 +215,7 @@ where
         S: AsMut<[T]> + AsRef<[T]>,
     {
         let L = DenseMatrixSym3::<T>::from(self.L.sym_lo());
-        let mut x = [T::zero(); 3];
+        let mut x: [T; 3] = std::array::from_fn(|_| T::zero());
 
         for col in 0..B.ncols() {
             let b = B.col_slice_mut(col);
@@ -223,7 +223,7 @@ where
             // solve for x
             L.cholesky_3x3_explicit_solve(&mut x, b);
             // expected behaviour is to solve in place
-            b.copy_from_slice(&x);
+            b.clone_from_slice(&x);
         }
     }
 }
@@ -251,7 +251,7 @@ where
         let n = self.L.nrows();
         for j in 0..n {
             for i in j..n {
-                self.L[(i, j)] = At[(i, j)];
+                self.L[(i, j)] = At[(i, j)].clone();
             }
         }
 

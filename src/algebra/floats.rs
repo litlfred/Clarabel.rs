@@ -109,9 +109,9 @@ cfg_if::cfg_if! {
         /// (`f32`, `f64`).
         #[doc(hidden)]
         pub trait MaybeBlasFloatT
-            : BlasFloatT + Copy + num_traits::NumCast + num_traits::ToPrimitive {}
+            : BlasFloatT + num_traits::NumCast + num_traits::ToPrimitive {}
         impl<T> MaybeBlasFloatT for T
-            where T: BlasFloatT + Copy + num_traits::NumCast + num_traits::ToPrimitive {}
+            where T: BlasFloatT + num_traits::NumCast + num_traits::ToPrimitive {}
     }
     else {
         #[doc(hidden)]

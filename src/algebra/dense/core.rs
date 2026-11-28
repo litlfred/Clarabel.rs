@@ -107,7 +107,7 @@ where
 impl<S,T> TriangularMatrixChecks for DenseStorageMatrix<S,T>
 where
     S: AsMut<[T]> + AsRef<[T]>,
-    T: Sized + Num + Copy,
+    T: Sized + Num + Clone,
 
 {
     fn is_triu(&self) -> bool {

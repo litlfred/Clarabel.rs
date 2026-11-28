@@ -114,7 +114,7 @@ where
             self.data.Eig.eigvals(Z).expect("Eigval error");
             let e = &self.data.Eig.λ;
             α = e.minimum();
-            β = e.iter().fold(T::zero(), |s, x| s + T::max(*x, T::zero())); //= sum(e[e.>0])
+            β = e.iter().fold(T::zero(), |s, x| s + T::max((*x).clone(), T::zero())); //= sum(e[e.>0])
         }
 
         (α, β)
@@ -124,7 +124,7 @@ where
         //adds αI to the vectorized triangle,
         //at elements [1,3,6....n(n+1)/2]
         for k in 0..self.n {
-            z[triangular_index(k)] += α
+            z[triangular_index(k)] += α.clone()
         }
     }
 
@@ -220,7 +220,7 @@ where
     fn affine_ds(&self, ds: &mut [T], _s: &[T]) {
         ds.set(T::zero());
         for k in 0..self.n {
-            ds[triangular_index(k)] = self.data.λ[k] * self.data.λ[k];
+            ds[triangular_index(k)] = self.data.λ[k].clone() * self.data.λ[k].clone();
         }
     }
 
@@ -258,7 +258,7 @@ where
             &mut self.data.workmat3,
         );
         let workΔ = &mut self.data.workmat1;
-        let αz = step_length_psd_component(workΔ, engine, d, Λisqrt, αmax);
+        let αz = step_length_psd_component(workΔ, engine, d, Λisqrt, αmax.clone());
 
         // d = Δs̃ = W^{-T}Δs
         mul_Wx_inner(
@@ -280,7 +280,7 @@ where
 
     fn compute_barrier(&mut self, z: &[T], s: &[T], dz: &[T], ds: &[T], α: T) -> T {
         let mut barrier = T::zero();
-        barrier -= self.logdet_barrier(z, dz, α);
+        barrier -= self.logdet_barrier(z, dz, α.clone());
         barrier -= self.logdet_barrier(s, ds, α);
         barrier
     }
@@ -325,7 +325,7 @@ where
         let two: T = (2.).as_T();
         for i in 0..self.n {
             for j in 0..self.n {
-                X[(i, j)] = (two * Z[(i, j)]) / (λ[i] + λ[j]);
+                X[(i, j)] = (two.clone() * Z[(i, j)].clone()) / (λ[i].clone() + λ[j].clone());
             }
         }
         mat_to_svec(x, X);
@@ -481,8 +481,8 @@ where
             let kl_eq = k == l;
 
             for j in 0..n {
-                let Ajl = A[(j, l)];
-                let Ajk = A[(j, k)];
+                let Ajl = A[(j, l)].clone();
+                let Ajk = A[(j, k)].clone();
 
                 for i in 0..=j {
                     if row > col {
@@ -493,10 +493,10 @@ where
 
                     out[(row, col)] = {
                         match (ij_eq, kl_eq) {
-                            (false, false) => A[(i, k)] * Ajl + A[(i, l)] * Ajk,
-                            (true, false) => sqrt2 * Ajl * Ajk,
-                            (false, true) => sqrt2 * A[(i, l)] * Ajk,
-                            (true, true) => Ajl * Ajl,
+                            (false, false) => A[(i, k)].clone() * Ajl.clone() + A[(i, l)].clone() * Ajk.clone(),
+                            (true, false) => sqrt2.clone() * Ajl.clone() * Ajk.clone(),
+                            (false, true) => sqrt2.clone() * A[(i, l)].clone() * Ajk.clone(),
+                            (true, true) => Ajl.clone() * Ajl.clone(),
                         }
                     };
 

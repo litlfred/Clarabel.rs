@@ -23,8 +23,8 @@ impl<T: FloatT> MatrixMath<T> for Matrix<T> {
         sums.fill(T::zero());
         for col in 0..self.ncols() {
             let slice = self.col_slice(col);
-            for (row, &v) in slice.iter().enumerate() {
-                sums[row] += v;
+            for (row, v) in slice.iter().enumerate() {
+                sums[row] += v.clone();
             }
         }
     }
@@ -37,7 +37,7 @@ impl<T: FloatT> MatrixMath<T> for Matrix<T> {
     fn col_norms_no_reset(&self, norms: &mut [T]) {
         for (i, norm) in norms.iter_mut().enumerate() {
             let colnorm = self.col_slice(i).norm_inf();
-            *norm = T::max(*norm, colnorm);
+            *norm = T::max((*norm).clone(), colnorm);
         }
     }
 
@@ -49,9 +49,9 @@ impl<T: FloatT> MatrixMath<T> for Matrix<T> {
     fn col_norms_sym_no_reset(&self, norms: &mut [T]) {
         for c in 0..self.ncols() {
             for r in 0..=c {
-                let tmp = self[(r, c)];
-                norms[r] = T::max(norms[r], tmp);
-                norms[c] = T::max(norms[c], tmp);
+                let tmp = self[(r, c)].clone();
+                norms[r] = T::max(norms[r].clone(), tmp.clone());
+                norms[c] = T::max(norms[c].clone(), tmp);
             }
         }
     }
@@ -64,7 +64,7 @@ impl<T: FloatT> MatrixMath<T> for Matrix<T> {
     fn row_norms_no_reset(&self, norms: &mut [T]) {
         for r in 0..self.nrows() {
             for c in 0..self.ncols() {
-                norms[r] = T::max(norms[r], self[(r, c)].abs())
+                norms[r] = T::max(norms[r].clone(), self[(r, c)].abs())
             }
         }
     }
@@ -89,14 +89,14 @@ impl<T: FloatT> MatrixMathMut<T> for Matrix<T> {
 
     fn rscale(&mut self, r: &[T]) {
         for (col, val) in r.iter().enumerate() {
-            self.col_slice_mut(col).scale(*val);
+            self.col_slice_mut(col).scale((*val).clone());
         }
     }
 
     fn lrscale(&mut self, l: &[T], r: &[T]) {
         for i in 0..self.nrows() {
             for j in 0..self.ncols() {
-                self[(i, j)] *= l[i] * r[j];
+                self[(i, j)] *= l[i].clone() * r[j].clone();
             }
         }
     }
@@ -122,9 +122,9 @@ where
         for q in 0..qq {
             for s in 0..ss {
                 for p in 0..pp {
-                    let Apq = A[(p, q)];
+                    let Apq = A[(p, q)].clone();
                     for r in 0..rr {
-                        self.data_mut()[i] = (Apq) * B[(r, s)];
+                        self.data_mut()[i] = Apq.clone() * B[(r, s)].clone();
                         i += 1;
                     }
                 }
@@ -151,8 +151,8 @@ where
 
         for r in 0..self.nrows() {
             for c in 0..r {
-                let val = half * (self[(r, c)] + self[(c, r)]);
-                self[(c, r)] = val;
+                let val = half.clone() * (self[(r, c)].clone() + self[(c, r)].clone());
+                self[(c, r)] = val.clone();
                 self[(r, c)] = val;
             }
         }
@@ -171,10 +171,10 @@ where
     for col in 0..M.ncols() {
         for row in 0..=col {
             if row == col {
-                M[(row, col)] = x[idx];
+                M[(row, col)] = x[idx].clone();
             } else {
-                M[(row, col)] = x[idx] * T::FRAC_1_SQRT_2();
-                M[(col, row)] = x[idx] * T::FRAC_1_SQRT_2();
+                M[(row, col)] = x[idx].clone() * T::FRAC_1_SQRT_2();
+                M[(col, row)] = x[idx].clone() * T::FRAC_1_SQRT_2();
             }
             idx += 1;
         }
@@ -192,9 +192,9 @@ MATM: DenseMatrix<T>,
         for row in 0..=col {
             x[idx] = {
                 if row == col {
-                    M[(row, col)]
+                    M[(row, col)].clone()
                 } else {
-                    (M[(row, col)] + M[(col, row)]) * T::FRAC_1_SQRT_2()
+                    (M[(row, col)].clone() + M[(col, row)].clone()) * T::FRAC_1_SQRT_2()
                 }
             };
             idx += 1;

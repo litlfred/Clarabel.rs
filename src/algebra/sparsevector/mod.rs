@@ -18,17 +18,17 @@ pub(crate) struct SparseVector<T = f64> {
 /// Creates a `SparseVector` from a dense slice.
 impl<T> SparseVector<T>
 where
-    T: Num + Copy,
+    T: Num + Clone,
 {
     pub fn new(values: &[T]) -> Self {
         let mut nzind = Vec::new();
         let mut nzval = Vec::new();
 
         let mut n = 0;
-        for (i, &v) in values.iter().enumerate() {
-            if v != T::zero() {
+        for (i, v) in values.iter().enumerate() {
+            if *v != T::zero() {
                 nzind.push(i);
-                nzval.push(v);
+                nzval.push(v.clone());
             }
             n += 1;
         }
@@ -45,7 +45,7 @@ where
         let mut writeidx: usize = 0;
 
         for readidx in 0..self.nzval.len() {
-            let val = self.nzval[readidx];
+            let val = self.nzval[readidx].clone();
             let idx = self.nzind[readidx];
 
             // If nonzero and a shift so far, move the value

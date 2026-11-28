@@ -121,7 +121,7 @@ where
     where
         S: AsMut<[T]> + AsRef<[T]>,
     {
-        self.λ[0] = A[(0, 0)];
+        self.λ[0] = A[(0, 0)].clone();
         Ok(())
     }
 
@@ -130,7 +130,7 @@ where
         S: AsMut<[T]> + AsRef<[T]>,
     {
         let V = self.V.get_or_insert_with(|| Matrix::<T>::zeros((1, 1)));
-        self.λ[0] = A[(0, 0)];
+        self.λ[0] = A[(0, 0)].clone();
         V[(0, 0)] = T::one();
         Ok(())
     }
@@ -152,7 +152,7 @@ where
         // symmetric 2x2, stack allocated
         let mut As = DenseMatrixSym2::<T>::from(A.sym_up());
         let e = As.eigvals();
-        self.λ.copy_from_slice(&e);
+        self.λ.clone_from_slice(&e);
         Ok(())
     }
 
@@ -166,7 +166,7 @@ where
         let mut As = DenseMatrixSym2::<T>::from(A.sym_up());
         let mut V = DenseMatrix2::<T>::zeros();
         let e = As.eigen(&mut V);
-        self.λ.copy_from_slice(&e);
+        self.λ.clone_from_slice(&e);
         Vout.data.copy_from(V.data());
         Ok(())
     }
@@ -188,7 +188,7 @@ where
         // symmetric 3x3, stack allocated
         let mut As = DenseMatrixSym3::<T>::from(A.sym_up());
         let e = As.eigvals();
-        self.λ.copy_from_slice(&e);
+        self.λ.clone_from_slice(&e);
         Ok(())
     }
 
@@ -202,7 +202,7 @@ where
         let mut As = DenseMatrixSym3::<T>::from(A.sym_up());
         let mut V = DenseMatrix3::<T>::zeros();
         let e = As.eigen(&mut V);
-        self.λ.copy_from_slice(&e);
+        self.λ.clone_from_slice(&e);
         Vout.data.copy_from(V.data());
         Ok(())
     }
@@ -263,7 +263,7 @@ where
 
         for i in 0..2 {
             T::xsyevr(
-                jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z, ldz, isuppz, work,
+                jobz, range, uplo, n, a, lda, vl.clone(), vu.clone(), il, iu, abstol.clone(), m, w, z, ldz, isuppz, work,
                 lwork, iwork, liwork, info,
             );
             if *info != 0 {
