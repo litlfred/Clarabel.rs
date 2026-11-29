@@ -15,7 +15,7 @@ where
         // in this case we can do the SVD in one shot
         // b/c a single givens + Jacobi rotation is enough
         let (cl, sl, cr, sr, d1, d2) =
-            compute_two_sided_rotation(A[(0, 0)], A[(1, 0)], A[(0, 1)], A[(1, 1)]);
+            compute_two_sided_rotation(A[(0, 0)].clone(), A[(1, 0)].clone(), A[(0, 1)].clone(), A[(1, 1)].clone());
 
         set_order_and_signs_2x2(cl, sl, cr, sr, d1, d2, U, V)
     }
@@ -40,13 +40,13 @@ fn set_order_and_signs_2x2<T: FloatT>(
     let (mut absa, nega) = abs_and_signbit(d1);
     let (mut absb, negb) = abs_and_signbit(d2);
 
-    U[(0, 0)] = cl;
-    U[(1, 0)] = -sl;
+    U[(0, 0)] = cl.clone();
+    U[(1, 0)] = -sl.clone();
     U[(0, 1)] = sl;
     U[(1, 1)] = cl;
 
-    V[(0, 0)] = cr;
-    V[(1, 0)] = -sr;
+    V[(0, 0)] = cr.clone();
+    V[(1, 0)] = -sr.clone();
     V[(0, 1)] = sr;
     V[(1, 1)] = cr;
 

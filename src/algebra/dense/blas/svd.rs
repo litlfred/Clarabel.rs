@@ -177,10 +177,10 @@ where
     {
         self.U[(0, 0)] = T::one();
         self.Vt[(0, 0)] = T::one();
-        self.s[0] = A[(0, 0)];
+        self.s[0] = A[(0, 0)].clone();
 
         if self.s[0] < T::zero() {
-            self.s[0] = -self.s[0];
+            self.s[0] = -self.s[0].clone();
             self.U[(0, 0)] = -T::one();
         };
         Ok(())
@@ -205,7 +205,7 @@ where
         let mut Us = DenseMatrix2::<T>::zeros();
 
         let s = As.svd(&mut Us, &mut Vs);
-        self.s.copy_from_slice(&s);
+        self.s.clone_from_slice(&s);
         self.U.data.copy_from(&Us.data);
 
         // Vt is stored in transposed form
@@ -233,7 +233,7 @@ where
         let mut Us = DenseMatrix3::<T>::zeros();
 
         let s = As.svd(&mut Us, &mut Vs);
-        self.s.copy_from_slice(&s);
+        self.s.clone_from_slice(&s);
         self.U.data.copy_from(&Us.data);
 
         // Vt is stored in transposed form
@@ -556,7 +556,7 @@ mod test {
             let mut Us = U.clone();
             for c in 0..s.len() {
                 for r in 0..Us.nrows() {
-                    Us[(r, c)] *= s[c];
+                    Us[(r, c)] *= s[c].clone();
                 }
             }
             M.mul(&Us, Vt, T::one(), T::zero());

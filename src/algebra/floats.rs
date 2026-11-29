@@ -89,29 +89,22 @@ impl<T> CoreFloatT for T where
 
 cfg_if::cfg_if! {
     if #[cfg(feature="sdp")] {
-        /// A marker trait implemented on types supported by BLAS (i.e. f32 and f64)
+        /// A marker trait implemented on types supported by BLAS (f32, f64, and `MpfrFloat` with the "mpfr" feature)
         /// when the package is compiled with the "sdp" feature using a BLAS/LAPACK library.
         ///
-        /// Pulls in `Copy + NumCast + ToPrimitive`:
-        /// - `Copy` because the SDP code paths (chordal decomposition,
-        ///   dense fixed-size 3x3 eigen/svd, BLAS Cholesky) were written
-        ///   against the original IEEE-only `FloatT: Float` bound and
-        ///   contain hundreds of by-value reads from `Vec<T>` indexes.
-        ///   Adding `Copy` here restores those at exactly the right
-        ///   scope (the trait is impl'd only for f32/f64, both of which
-        ///   are `Copy`) without forcing the cones / algebra layer back
-        ///   to a global `Copy` requirement.
-        /// - `NumCast`/`ToPrimitive` because the BLAS code paths use
-        ///   `T::from(usize)` and `value.to_i32()` (e.g. for LAPACK
-        ///   workspace sizing and SVD truncation tolerances).
+        /// Pulls in `NumCast + ToPrimitive`, because the BLAS code paths
+        /// use `T::from(usize)` and `value.to_i32()` (e.g. for LAPACK
+        /// workspace sizing and SVD truncation tolerances).
         ///
-        /// All three bounds are vacuous for the only impl types
-        /// (`f32`, `f64`).
+        /// It does NOT require `Copy`: `MpfrFloat` implements it and owns
+        /// heap storage, so the SDP code paths (chordal decomposition,
+        /// dense fixed-size 2x2/3x3 kernels, BLAS wrappers) clone at
+        /// by-value reads. On `f32`/`f64` those clones are plain copies.
         #[doc(hidden)]
         pub trait MaybeBlasFloatT
-            : BlasFloatT + Copy + num_traits::NumCast + num_traits::ToPrimitive {}
+            : BlasFloatT + num_traits::NumCast + num_traits::ToPrimitive {}
         impl<T> MaybeBlasFloatT for T
-            where T: BlasFloatT + Copy + num_traits::NumCast + num_traits::ToPrimitive {}
+            where T: BlasFloatT + num_traits::NumCast + num_traits::ToPrimitive {}
     }
     else {
         #[doc(hidden)]

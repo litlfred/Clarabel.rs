@@ -48,7 +48,7 @@ where
     let ri = n_overlaps.iter().position_all(|&x| *x > T::one());
 
     //n_overlaps <- n_overlaps[ri]
-    let n_overlaps: Vec<T> = ri.iter().map(|&i| n_overlaps[i]).collect();
+    let n_overlaps: Vec<T> = ri.iter().map(|&i| n_overlaps[i].clone()).collect();
 
     (ri, n_overlaps)
 }

@@ -140,9 +140,9 @@ fn test_3x3_ops() {
     //multiplication
     H.mul(&mut y, &x);
 
-    assert_eq!(y[0], -4.);
-    assert_eq!(y[1], -10.);
-    assert_eq!(y[2], -25.);
+    assert_eq!(y[0].clone(), -4.);
+    assert_eq!(y[1].clone(), -10.);
+    assert_eq!(y[2].clone(), -25.);
 
     //frobenius norm
     assert!(f64::abs(H.norm_fro() - 11.661903789690601) < 1e-15);

@@ -48,6 +48,14 @@ sdp-netlib     = ["sdp", "blas-src/netlib", "lapack-src/netlib", "netlib-src"]
 sdp-openblas   = ["sdp", "blas-src/openblas", "lapack-src/openblas", "openblas-src"]
 sdp-mkl        = ["sdp", "blas-src/intel-mkl", "lapack-src/intel-mkl","intel-mkl-src"]
 sdp-r          = ["sdp", "blas-src/r", "lapack-src/r"]
+# link the BLAS/LAPACK already installed on the system (libblas + liblapack,
+# reference or any drop-in), with no source build and no Fortran compiler.
+# Set CLARABEL_BLAS_LIB_DIR when the libraries are not on the default
+# linker path, and CLARABEL_BLAS_LIBS / CLARABEL_LAPACK_LIBS to override
+# the library names (default "blas" and "lapack"). Useful with `mpfr`,
+# whose PSD cones use the native MPFR LAPACK kernels and need system BLAS
+# only for the f32/f64 instantiations.
+sdp-system     = ["sdp"]
 
 # build as the julia interface 
 julia = [
@@ -178,7 +186,7 @@ optional = true
 [dependencies.rug]
 version = "1.24"
 default-features = false
-features = ["rational", "float"]
+features = ["rational", "float", "std"]
 optional = true
 
 [dependencies.faer]

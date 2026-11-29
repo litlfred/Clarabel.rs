@@ -260,6 +260,13 @@ fn jacobi_svd(
     let mut v: Vec<MpfrFloat> = (0..c * c).map(|k| if k % (c + 1) == 0 { MpfrFloat::one() } else { MpfrFloat::zero() }).collect();
 
     let eps = MpfrFloat::epsilon();
+    // Rotation threshold. The computed γ = gpᵀgq carries a rounding error
+    // of order r·eps·‖gp‖‖gq‖, so a pair can never be driven below
+    // eps·‖gp‖‖gq‖ when r > 1: with that bound the sweep loop ran out of
+    // sweeps on ill-conditioned inputs (an IPM's late iterates) and the
+    // solver panicked with "SVD error". LAPACK's ?gesvj uses √r·eps;
+    // r·eps is the safe side of the same rounding bound.
+    let ctol = eps.clone() * MpfrFloat::from(r.max(1) as f64);
     let max_sweeps = 30 + 4 * (super::default_precision() as usize / 53 + 1);
     let mut converged = c < 2;
     let dot = |x: &[MpfrFloat], y: &[MpfrFloat]| {
@@ -274,7 +281,7 @@ fn jacobi_svd(
                 let alpha = dot(gp, gp);
                 let beta = dot(gq, gq);
                 let gamma = dot(gp, gq);
-                if gamma.clone().abs() <= eps.clone() * (alpha.clone() * beta.clone()).sqrt() {
+                if gamma.clone().abs() <= ctol.clone() * (alpha.clone() * beta.clone()).sqrt() {
                     continue;
                 }
                 rotated = true;

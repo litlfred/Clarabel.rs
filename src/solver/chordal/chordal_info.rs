@@ -234,8 +234,8 @@ fn find_aggregate_sparsity_mask<T: FloatT>(A: &CscMatrix<T>, b: &[T]) -> Vec<boo
         active[r] = true;
     }
 
-    for (i, &bi) in b.iter().enumerate() {
-        if bi != T::zero() {
+    for (i, bi) in b.iter().enumerate() {
+        if *bi != T::zero() {
             active[i] = true;
         }
     }

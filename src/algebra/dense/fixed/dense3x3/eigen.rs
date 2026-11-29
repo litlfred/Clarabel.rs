@@ -31,7 +31,7 @@ fn eigen_hybrid<T: FloatT>(
     let w = eigvals_analytic(A);
 
     // check analytic vectors (and populate V if provided)
-    if eigvecs_analytic(A, w, V).is_ok() {
+    if eigvecs_analytic(A, w.clone(), V).is_ok() {
         // analytic method worked, return the eigenvalues
         w
     } else {
@@ -59,41 +59,41 @@ fn eigvals_analytic<T: FloatT>(A: &DenseMatrixSym3<T>) -> [T; 3] {
     //     [* d e]
     //     [* * f]
 
-    let A11 = A.data[0]; // == a == A[(0, 0)];
-    let A12 = A.data[1]; // == b == A[(0, 1)];
-    let A22 = A.data[2]; // == c == A[(1, 1)];
-    let A13 = A.data[3]; // == d == A[(0, 2)];
-    let A23 = A.data[4]; // == e == A[(1, 2)];
-    let A33 = A.data[5]; // == f == A[(2, 2)];
+    let A11 = A.data[0].clone(); // == a == A[(0, 0)];
+    let A12 = A.data[1].clone(); // == b == A[(0, 1)];
+    let A22 = A.data[2].clone(); // == c == A[(1, 1)];
+    let A13 = A.data[3].clone(); // == d == A[(0, 2)];
+    let A23 = A.data[4].clone(); // == e == A[(1, 2)];
+    let A33 = A.data[5].clone(); // == f == A[(2, 2)];
 
     // precompute products
-    let de = A12 * A23;
-    let dd = A12 * A12;
-    let ee = A23 * A23;
-    let ff = A13 * A13;
+    let de = A12.clone() * A23.clone();
+    let dd = A12.clone() * A12;
+    let ee = A23.clone() * A23;
+    let ff = A13.clone() * A13.clone();
 
     // Coefficients of the characteristic polynomial
-    let m = A11 + A22 + A33;
-    let c1 = (A11 * (A22 + A33) + A22 * A33) - (dd + ee + ff);
-    let c0 = A33 * dd + A11 * ee + A22 * ff - A11 * A22 * A33 - A13 * de * (2.0).as_T();
+    let m = A11.clone() + A22.clone() + A33.clone();
+    let c1 = (A11.clone() * (A22.clone() + A33.clone()) + A22.clone() * A33.clone()) - (dd.clone() + ee.clone() + ff.clone());
+    let c0 = A33.clone() * dd + A11.clone() * ee + A22.clone() * ff - A11 * A22 * A33 - A13 * de * (2.0).as_T();
 
     // p, q and sqrt(p)
-    let p = m * m - c1 * (3.0).as_T();
-    let q = m * (p - c1 * (1.5).as_T()) - C_27_OVER_2 * c0;
+    let p = m.clone() * m.clone() - c1.clone() * (3.0).as_T();
+    let q = m.clone() * (p.clone() - c1.clone() * (1.5).as_T()) - C_27_OVER_2 * c0.clone();
     let sqrt_p = T::sqrt(p.abs());
 
     // phi
-    let phi = ((c1 * c1) * (p - c1) * (0.25).as_T() + c0 * (q + C_27_OVER_4 * c0)) * (27.0).as_T();
-    let phi = ONE_THIRD * T::atan2(T::sqrt(phi.abs()), q);
+    let phi = ((c1.clone() * c1.clone()) * (p - c1) * (0.25).as_T() + c0.clone() * (q.clone() + C_27_OVER_4 * c0)) * (27.0).as_T();
+    let phi = ONE_THIRD.clone() * T::atan2(T::sqrt(phi.abs()), q);
 
     // c and s
-    let s = SQRT3_INV * sqrt_p * T::sin(phi);
+    let s = SQRT3_INV * sqrt_p.clone() * T::sin(phi.clone());
     let c = sqrt_p * T::cos(phi);
 
     // eigenvalues (sorted small to large)
-    let w1 = ONE_THIRD * (m - c);
-    let w2 = w1 + s;
-    let w0 = w1 + c;
+    let w1 = ONE_THIRD * (m - c.clone());
+    let w2 = w1.clone() + s.clone();
+    let w0 = w1.clone() + c;
     let w1 = w1 - s;
 
     [w1, w2, w0]
@@ -110,38 +110,38 @@ fn eigvecs_analytic<T: FloatT>(
     // tolerance for orthogonality
     let DOT_TOL: T = T::epsilon().sqrt() * (1f64 / 256f64).as_T();
 
-    let sidx = sort3_idx(w);
+    let sidx = sort3_idx(w.clone());
     let wmax = w[sidx[0]].abs();
 
     // compute the threshold from Kopp eq 44, but
     // using the largest eigenvalue first
 
-    let wmaxsq = wmax * wmax;
+    let wmaxsq = wmax.clone() * wmax.clone();
     let tol = if wmax < T::one() {
         T::epsilon() * (256.).as_T() * wmaxsq
     } else {
-        T::epsilon() * (256.).as_T() * (wmaxsq * wmaxsq)
+        T::epsilon() * (256.).as_T() * (wmaxsq.clone() * wmaxsq)
     };
 
     // bail if the condition number is too large
-    let cond = (w[sidx[0]] / w[sidx[2]]).abs();
+    let cond = (w[sidx[0]].clone() / w[sidx[2]].clone()).abs();
     if cond > T::epsilon().sqrt().recip() {
         return Err(());
     }
 
     // compute the first eigenvector (A1 - w1e1) x (A2 - w1e2)
     let a = [
-        A.data[0] - w[sidx[0]], // A11 - w1
-        A.data[1],              // A21 == A12
-        A.data[3],              // A31 == A13
+        A.data[0].clone() - w[sidx[0]].clone(), // A11 - w1
+        A.data[1].clone(),              // A21 == A12
+        A.data[3].clone(),              // A31 == A13
     ];
     let b = [
-        A.data[1],              // A12
-        A.data[2] - w[sidx[0]], // A22 - w1
-        A.data[4],              // A32 == A23
+        A.data[1].clone(),              // A12
+        A.data[2].clone() - w[sidx[0]].clone(), // A22 - w1
+        A.data[4].clone(),              // A32 == A23
     ];
     let mut v1 = cross3(a, b);
-    let normv1 = norm3(v1);
+    let normv1 = norm3(v1.clone());
 
     if normv1 < tol {
         return Err(());
@@ -149,17 +149,17 @@ fn eigvecs_analytic<T: FloatT>(
 
     // compute the second eigenvector (A1 - w2e1) x (A2 - w2e2)
     let a = [
-        A.data[0] - w[sidx[1]], // A11 - w2
-        A.data[1],              // A21 == A12
-        A.data[3],              // A31 == A13
+        A.data[0].clone() - w[sidx[1]].clone(), // A11 - w2
+        A.data[1].clone(),              // A21 == A12
+        A.data[3].clone(),              // A31 == A13
     ];
     let b = [
-        A.data[1],              // A12
-        A.data[2] - w[sidx[1]], // A22 - w2
-        A.data[4],              // A32 == A23
+        A.data[1].clone(),              // A12
+        A.data[2].clone() - w[sidx[1]].clone(), // A22 - w2
+        A.data[4].clone(),              // A32 == A23
     ];
     let mut v2 = cross3(a, b);
-    let normv2 = norm3(v2);
+    let normv2 = norm3(v2.clone());
 
     if normv2 < tol {
         return Err(());
@@ -175,11 +175,11 @@ fn eigvecs_analytic<T: FloatT>(
         return Err(());
     }
 
-    let v3 = cross3(v1, v2);
+    let v3 = cross3(v1.clone(), v2.clone());
 
     // check orthogonality of A*v3 with the first two vectors
     // Should be zero because the Q'*A*Q should be diagonal
-    let mut Av3 = [T::zero(); 3];
+    let mut Av3: [T; 3] = std::array::from_fn(|_| T::zero());
     A.mul(&mut Av3, &v3);
 
     if dot3(&Av3, &v1).abs() > DOT_TOL {
@@ -193,9 +193,9 @@ fn eigvecs_analytic<T: FloatT>(
     // and we store them in V.
     if let Some(vecs) = V {
         // normalize the vectors and store them in V
-        vecs.data[0..3].copy_from_slice(&v1);
-        vecs.data[3..6].copy_from_slice(&v2);
-        vecs.data[6..9].copy_from_slice(&v3);
+        vecs.data[0..3].clone_from_slice(&v1);
+        vecs.data[3..6].clone_from_slice(&v2);
+        vecs.data[6..9].clone_from_slice(&v3);
     }
 
     Ok(()) //success
@@ -227,7 +227,7 @@ fn eigen_jacobi<T: FloatT>(
         let (c, s, t) = compute_jacobi_rotation(Apq, App, Aqq);
 
         // apply rotation to A (and update eigenvectors...)
-        apply_rotation(A, idx, c, s, t);
+        apply_rotation(A, idx, c.clone(), s.clone(), t);
 
         if let Some(vecs) = V {
             // update the eigenvectors
@@ -238,9 +238,9 @@ fn eigen_jacobi<T: FloatT>(
     //eigenvalues are on the diagonal of A
     // return sorted as a vector
     if let Some(vecs) = V {
-        sort3_with_columns(A.data[0], A.data[2], A.data[5], vecs)
+        sort3_with_columns(A.data[0].clone(), A.data[2].clone(), A.data[5].clone(), vecs)
     } else {
-        sort3(A.data[0], A.data[2], A.data[5])
+        sort3(A.data[0].clone(), A.data[2].clone(), A.data[5].clone())
     }
 }
 
@@ -282,9 +282,9 @@ fn get_rotation_elements<T: FloatT>(A: &DenseMatrixSym3<T>, idx: usize) -> (T, T
     // diagonal terms
 
     match idx {
-        1 => (A.data[1], A.data[0], A.data[2]), // A12, A11, A22
-        3 => (A.data[3], A.data[0], A.data[5]), // A13, A11, A33
-        4 => (A.data[4], A.data[2], A.data[5]), // A23, A22, A33
+        1 => (A.data[1].clone(), A.data[0].clone(), A.data[2].clone()), // A12, A11, A22
+        3 => (A.data[3].clone(), A.data[0].clone(), A.data[5].clone()), // A13, A11, A33
+        4 => (A.data[4].clone(), A.data[2].clone(), A.data[5].clone()), // A23, A22, A33
         _ => unreachable!("Invalid index for Jacobi rotation"),
     }
 }
@@ -296,7 +296,7 @@ pub(crate) fn compute_jacobi_rotation<T: FloatT>(Apq: T, App: T, Aqq: T) -> (T, 
         return (T::one(), T::zero(), T::zero());
     }
 
-    let diffdiag = Aqq - App;
+    let diffdiag = Aqq.clone() - App.clone();
     let absApp = App.abs();
     let absAqq = Aqq.abs();
 
@@ -312,17 +312,17 @@ pub(crate) fn compute_jacobi_rotation<T: FloatT>(Apq: T, App: T, Aqq: T) -> (T, 
         let theta = diffdiag / (Apq * (2.0).as_T());
 
         // need caution here if theta^2 overflows
-        let thetasq = theta * theta;
+        let thetasq = theta.clone() * theta.clone();
         let t = {
-            if thetasq.is_finite() {
+            if thetasq.clone().is_finite() {
                 theta.signum() / (theta.abs() + T::sqrt(T::one() + thetasq))
             } else {
                 let half: T = (0.5).as_T();
                 half / theta
             }
         };
-        let c = T::recip(T::sqrt(T::one() + t * t));
-        let s = t * c;
+        let c = T::recip(T::sqrt(T::one() + t.clone() * t.clone()));
+        let s = t.clone() * c.clone();
 
         (c, s, t)
     }
@@ -331,32 +331,32 @@ pub(crate) fn compute_jacobi_rotation<T: FloatT>(Apq: T, App: T, Aqq: T) -> (T, 
 fn apply_rotation<T: FloatT>(A: &mut DenseMatrixSym3<T>, idx: usize, c: T, s: T, t: T) {
     // apply the Jacobi rotation to the matrix A
 
-    let tau = s / (c + T::one());
-    let tApq = t * A.data[idx];
+    let tau = s.clone() / (c + T::one());
+    let tApq = t * A.data[idx].clone();
 
     match idx {
         1 => {
             // rotating away the A12 term
-            let (A13, A23) = (A.data[3], A.data[4]);
-            A.data[3] = A13 - s * (A23 + tau * A13);
-            A.data[4] = A23 + s * (A13 - tau * A23);
-            A.data[0] -= tApq;
+            let (A13, A23) = (A.data[3].clone(), A.data[4].clone());
+            A.data[3] = A13.clone() - s.clone() * (A23.clone() + tau.clone() * A13.clone());
+            A.data[4] = A23.clone() + s * (A13 - tau * A23);
+            A.data[0] -= tApq.clone();
             A.data[2] += tApq;
         }
         3 => {
             // the A13 term
-            let (A12, A23) = (A.data[1], A.data[4]);
-            A.data[1] = A12 - s * (A23 + tau * A12);
-            A.data[4] = A23 + s * (A12 - tau * A23);
-            A.data[0] -= tApq;
+            let (A12, A23) = (A.data[1].clone(), A.data[4].clone());
+            A.data[1] = A12.clone() - s.clone() * (A23.clone() + tau.clone() * A12.clone());
+            A.data[4] = A23.clone() + s * (A12 - tau * A23);
+            A.data[0] -= tApq.clone();
             A.data[5] += tApq;
         }
         4 => {
             // the A23 term
-            let (A12, A13) = (A.data[1], A.data[3]);
-            A.data[1] = A12 - s * (A13 + tau * A12);
-            A.data[3] = A13 + s * (A12 - tau * A13);
-            A.data[2] -= tApq;
+            let (A12, A13) = (A.data[1].clone(), A.data[3].clone());
+            A.data[1] = A12.clone() - s.clone() * (A13.clone() + tau.clone() * A12.clone());
+            A.data[3] = A13.clone() + s * (A12 - tau * A13);
+            A.data[2] -= tApq.clone();
             A.data[5] += tApq;
         }
         _ => unreachable!("Invalid index for Jacobi rotation"),
@@ -374,10 +374,10 @@ pub(crate) fn update_eigenvectors<T: FloatT>(
     s: T,
 ) {
     for i in 0..3 {
-        let Vip = V[(i, p)];
-        let Viq = V[(i, q)];
-        V[(i, p)] = c * Vip - s * Viq;
-        V[(i, q)] = s * Vip + c * Viq;
+        let Vip = V[(i, p)].clone();
+        let Viq = V[(i, q)].clone();
+        V[(i, p)] = c.clone() * Vip.clone() - s.clone() * Viq.clone();
+        V[(i, q)] = s.clone() * Vip + c.clone() * Viq;
     }
 }
 
@@ -454,28 +454,28 @@ fn sort3_idx<T: FloatT>(v: [T; 3]) -> [usize; 3] {
 
 #[inline(always)]
 fn scale3<T: FloatT>(v: &mut [T; 3], s: T) {
-    v[0] *= s;
-    v[1] *= s;
+    v[0] *= s.clone();
+    v[1] *= s.clone();
     v[2] *= s;
 }
 
 #[inline(always)]
 fn cross3<T: FloatT>(v1: [T; 3], v2: [T; 3]) -> [T; 3] {
     [
-        v1[1] * v2[2] - v1[2] * v2[1],
-        v1[2] * v2[0] - v1[0] * v2[2],
-        v1[0] * v2[1] - v1[1] * v2[0],
+        v1[1].clone() * v2[2].clone() - v1[2].clone() * v2[1].clone(),
+        v1[2].clone() * v2[0].clone() - v1[0].clone() * v2[2].clone(),
+        v1[0].clone() * v2[1].clone() - v1[1].clone() * v2[0].clone(),
     ]
 }
 
 #[inline(always)]
 fn dot3<T: FloatT>(v1: &[T; 3], v2: &[T; 3]) -> T {
-    v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]
+    v1[0].clone() * v2[0].clone() + v1[1].clone() * v2[1].clone() + v1[2].clone() * v2[2].clone()
 }
 
 #[inline(always)]
 fn norm3<T: FloatT>(v: [T; 3]) -> T {
-    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
+    (v[0].clone() * v[0].clone() + v[1].clone() * v[1].clone() + v[2].clone() * v[2].clone()).sqrt()
 }
 
 // ---- unit testing ----

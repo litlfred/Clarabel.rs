@@ -27,16 +27,16 @@ where
             }
 
             let (cl, sl, cr, sr, d1, d2) =
-                compute_two_sided_rotation(A[(p, p)], A[(q, p)], A[(p, q)], A[(q, q)]);
+                compute_two_sided_rotation(A[(p, p)].clone(), A[(q, p)].clone(), A[(p, q)].clone(), A[(q, q)].clone());
 
-            apply_two_sided_rotation(A, p, q, cl, sl, cr, sr, d1, d2);
+            apply_two_sided_rotation(A, p, q, cl.clone(), sl.clone(), cr.clone(), sr.clone(), d1, d2);
 
             // Update U and V
             update_eigenvectors(U, p, q, cl, sl);
             update_eigenvectors(V, p, q, cr, sr);
         }
 
-        fix_order_and_signs_3x3(A[(0, 0)], A[(1, 1)], A[(2, 2)], U, V)
+        fix_order_and_signs_3x3(A[(0, 0)].clone(), A[(1, 1)].clone(), A[(2, 2)].clone(), U, V)
     }
 }
 
@@ -71,17 +71,17 @@ pub(crate) fn compute_two_sided_rotation<T: FloatT>(
     let (cp, sp, S11, S12, S22) = compute_polar_2x2(App, Aqp, Apq, Aqq);
 
     // then symmetric rotation to diagonalize S
-    let (cj, sj, t) = compute_jacobi_rotation(S12, S11, S22);
+    let (cj, sj, t) = compute_jacobi_rotation(S12.clone(), S11.clone(), S22.clone());
 
     // the RHS rotation is the jacobi one
-    let (cr, sr) = (cj, sj);
+    let (cr, sr) = (cj.clone(), sj.clone());
 
     // the diagonal elements
-    let d1 = S11 - t * S12;
+    let d1 = S11 - t.clone() * S12.clone();
     let d2 = S22 + t * S12;
 
     // The LHS is the composition of the two rotations
-    let cl = cp * cj - sp * sj;
+    let cl = cp.clone() * cj.clone() - sp.clone() * sj.clone();
     let sl = cp * sj + sp * cj;
 
     (cl, sl, cr, sr, d1, d2)
@@ -114,11 +114,11 @@ fn apply_two_sided_rotation<T: FloatT>(
         cr: T,
         sr: T,
     ) {
-        let (Apr, Aqr) = (A[(p, r)], A[(q, r)]);
-        let (Arp, Arq) = (A[(r, p)], A[(r, q)]);
-        A[(p, r)] = Apr * cl - Aqr * sl;
+        let (Apr, Aqr) = (A[(p, r)].clone(), A[(q, r)].clone());
+        let (Arp, Arq) = (A[(r, p)].clone(), A[(r, q)].clone());
+        A[(p, r)] = Apr.clone() * cl.clone() - Aqr.clone() * sl.clone();
         A[(q, r)] = Aqr * cl + Apr * sl;
-        A[(r, p)] = Arp * cr - Arq * sr;
+        A[(r, p)] = Arp.clone() * cr.clone() - Arq.clone() * sr.clone();
         A[(r, q)] = Arq * cr + Arp * sr;
     }
 
@@ -164,30 +164,30 @@ fn hypot_fast<T: FloatT>(x: T, y: T) -> T {
         }
     }
 
-    let r = minval / maxval;
-    maxval * T::sqrt(T::one() + r * r)
+    let r = minval / maxval.clone();
+    maxval * T::sqrt(T::one() + r.clone() * r)
 
 }
 
 fn compute_polar_2x2<T: FloatT>(App: T, Aqp: T, Apq: T, Aqq: T) -> (T, T, T, T, T) {
     // computes a rotation such that Q'A is symmetric
 
-    let x = App + Aqq;
-    let y = Aqp - Apq;
+    let x = App.clone() + Aqq.clone();
+    let y = Aqp.clone() - Apq.clone();
 
-    let d = hypot_fast(x, y); 
+    let d = hypot_fast(x.clone(), y.clone()); 
 
     let (c, s) = {
         if d.is_zero() {
             (T::one(), T::zero())
         } else {
-            (x / d, -y / d)
+            (x / d.clone(), -y / d)
         }
     };
 
-    let S11 = App * c - Aqp * s;
-    let S22 = Aqq * c + Apq * s;
-    let S12 = Apq * c - Aqq * s;
+    let S11 = App * c.clone() - Aqp * s.clone();
+    let S22 = Aqq.clone() * c.clone() + Apq.clone() * s.clone();
+    let S12 = Apq * c.clone() - Aqq * s.clone();
 
     (c, s, S11, S12, S22)
 }
